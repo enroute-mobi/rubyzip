@@ -63,6 +63,10 @@ module Zip
     end
 
     def pack_for_local
+      unless @flag
+        raise Error, 'Invalid universal time extra field'
+      end
+
       s = [@flag].pack('C')
       s << [@mtime.to_i].pack('l<') unless @flag & MTIME_MASK == 0
       s << [@atime.to_i].pack('l<') unless @flag & ATIME_MASK == 0

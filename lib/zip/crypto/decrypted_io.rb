@@ -22,6 +22,9 @@ module Zip
 
       @decrypter.check_integrity!(@io) if input_finished?
 
+      if length.bit_length > 32
+        raise Error, 'Invalid length'
+      end
       outbuf.replace(@buffer.slice!(0...(length || @buffer.bytesize)))
     end
 

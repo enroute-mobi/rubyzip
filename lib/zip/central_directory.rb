@@ -124,8 +124,17 @@ module Zip
       @size_in_bytes,
       @cdir_offset = buffer.unpack('VQ<vvVVQ<Q<Q<Q<')
 
+      unless @size_of_zip64_e_o_c_d
+        raise Error, 'Zip64 end of central directory signature invalid'
+      end
+
       zip64_extensible_data_size =
         @size_of_zip64_e_o_c_d - ZIP64_STATIC_EOCD_SIZE + 12
+
+      if zip64_extensible_data_size > buffer.size
+        raise Error, 'Zip64 end of central directory signature invalid extensible data size'
+      end
+
       @zip64_extensible_data = if zip64_extensible_data_size.zero?
                                  ''
                                else
@@ -147,15 +156,22 @@ module Zip
     # complete without needing Zip64 extensions.
     def unpack_e_o_c_d(buffer) # :nodoc: # rubocop:disable Naming/PredicateMethod
       _, # END_OF_CD_SIG. We know we have this at this point.
-      @number_of_this_disk,
-      @number_of_disk_with_start_of_cdir,
-      @total_number_of_entries_in_cdir_on_this_disk,
-      @size,
-      @size_in_bytes,
-      @cdir_offset,
+      num_disk,
+      num_disk_cdir,
+      num_cdir_disk,
+      num_entries,
+      size_in_bytes,
+      cdir_offset,
       comment_length = buffer.unpack('VvvvvVVv')
 
-      @comment = if comment_length.positive?
+      @number_of_this_disk = num_disk unless num_disk == 0xFFFF
+      @number_of_disk_with_start_of_cdir = num_disk_cdir unless num_disk_cdir == 0xFFFF
+      @total_number_of_entries_in_cdir_on_this_disk = num_cdir_disk unless num_cdir_disk == 0xFFFF
+      @size = num_entries unless num_entries == 0xFFFF
+      @size_in_bytes = size_in_bytes unless size_in_bytes == 0xFFFFFFFF
+      @cdir_offset = cdir_offset unless cdir_offset == 0xFFFFFFFF
+
+      @comment = if comment_length&.positive?
                    buffer.slice(STATIC_EOCD_SIZE, comment_length)
                  else
                    ''
@@ -167,6 +183,14 @@ module Zip
     end
 
     def read_central_directory_entries(io) # :nodoc:
+      unless @cdir_offset
+        raise Error, 'No cdir offset defined'
+      end
+
+      if @cdir_offset.bit_length > 32
+        raise Error, 'Invalid cdir offset'
+      end
+
       # `StringIO` doesn't raise `EINVAL` if you seek beyond the current end,
       # so we need to catch that *and* query `io#eof?` here.
       eof = false
@@ -178,6 +202,11 @@ module Zip
       raise Error, 'Zip consistency problem while reading central directory entry' if eof || io.eof?
 
       @entry_set = EntrySet.new
+
+      unless @size
+        raise Error, 'No size defined'
+      end
+
       @size.times do
         entry = Entry.read_c_dir_entry(io)
         next unless entry
@@ -189,6 +218,10 @@ module Zip
                  end
 
         unless offset.nil?
+          if offset.bit_length > 32
+            raise Error, 'Invalid offset'
+          end
+
           io_save = io.tell
           io.seek(offset, IO::SEEK_SET)
           entry.read_extra_field(read_local_extra_field(io), local: true)

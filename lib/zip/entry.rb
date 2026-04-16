@@ -371,6 +371,10 @@ module Zip
       set_time(@last_mod_date, @last_mod_time)
 
       @name = io.read(@name_length)
+      unless @name
+        raise ::Zip::Error, 'Entry without name'
+      end
+
       if ::Zip.force_entry_names_encoding
         @name.force_encoding(::Zip.force_entry_names_encoding)
       end
@@ -512,6 +516,10 @@ module Zip
       set_time(@last_mod_date, @last_mod_time)
 
       @name = io.read(@name_length)
+      unless @name
+        raise Error, 'Entry without name'
+      end
+
       if ::Zip.force_entry_names_encoding
         @name.force_encoding(::Zip.force_entry_names_encoding)
       end

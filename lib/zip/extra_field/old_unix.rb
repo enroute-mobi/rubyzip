@@ -38,6 +38,9 @@ module Zip
     end
 
     def pack_for_local
+      unless @uid && @gid && @atime && @mtime
+        raise Error, 'Invalid old unix extra field'
+      end
       [@atime, @mtime, @uid, @gid].pack('VVvv')
     end
 

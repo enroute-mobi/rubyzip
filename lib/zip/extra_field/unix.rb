@@ -31,6 +31,10 @@ module Zip
     end
 
     def pack_for_local
+      unless @uid && @gid
+        raise Error, 'Invalid unix extra field'
+      end
+
       [@uid, @gid].pack('vv')
     end
 

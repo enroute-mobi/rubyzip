@@ -36,6 +36,9 @@ module Zip
       while i < binstr.bytesize
         id  = binstr[i, 2]
         len = binstr[i + 2, 2].to_s.unpack1('v')
+        unless len
+          raise Error, "Invalid extra field #{id}"
+        end
         if id && ID_MAP.member?(id)
           extra_field_type_exist(binstr, id, len, i)
         elsif id
