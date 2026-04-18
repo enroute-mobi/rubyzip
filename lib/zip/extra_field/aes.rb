@@ -39,6 +39,10 @@ module Zip
     end
 
     def pack_for_local
+      unless [@vendor_version, @vendor_id, @encryption_strength, @compression_method].all?
+        raise Error, 'ExtraField::AES invalid'
+      end
+
       [@vendor_version, @vendor_id,
        @encryption_strength, @compression_method].pack('va2Cv')
     end
